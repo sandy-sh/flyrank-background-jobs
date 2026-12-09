@@ -37,7 +37,7 @@ Open **two terminals** from the project root:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | Health check | `200` |
 | `POST` | `/reports` | Validates `topic`, stores a `pending` report, and emits `report/requested` | `202`, `400`, `500` |
-| `GET` | `/reports/:id` | Returns the current report state (`pending` or `done` + `result`) | `200`, `404`, `500` |
+| `GET` | `/reports/:id` | Returns the current report state (`pending`, `done` + `result`, or `failed`) | `200`, `404`, `500` |
 | `ALL` | `/api/inngest` | Inngest serve endpoint for registering and executing functions | — |
 
 ## Background Functions (Inngest)
@@ -45,8 +45,8 @@ Open **two terminals** from the project root:
 | Function ID | Trigger | Behavior |
 | :--- | :--- | :--- |
 | `say-hello` | Event: `test/hello` | Sleeps `5s` (`wait-a-moment`) and returns `{ message: "Hello from the background!" }` |
-| `make-report` | Event: `report/requested` | Configured with `retries: 2`; sleeps `8s` (`do-the-slow-work`), then builds and stores the report (`build-report`). Throws an error when `topic === "fail"` to demonstrate retries and backoff. |
-| `heartbeat` | *(Stage 4 — pending)* | Scheduled cron function (`* * * * *`) |
+| `make-report` | Event: `report/requested` | Configured with `retries: 2`; sleeps `8s` (`do-the-slow-work`), then builds and stores the report (`build-report`). Throws an error when `topic === "fail"` to demonstrate retries and backoff, and marks the report `failed` via `onFailure` once retries are exhausted. |
+| `heartbeat` | Cron: `* * * * *` | Scheduled cron function that runs every minute and logs a summary of `pending`, `done`, and `failed` reports |
 
 ## Example Usage
 
@@ -82,7 +82,8 @@ Invalid client input (such as a missing or empty `topic`) is deterministic and w
 
 ## Cron Schedules
 
-<!-- TODO (Stage 4): Add one sentence each for the "every day at 08:00" and "every Sunday at 22:00" cron expressions. -->
+- **Every day at 08:00:** `0 8 * * *` runs the job at minute `0` of hour `8` every day (note that servers usually evaluate cron schedules in UTC unless a timezone is specified).
+- **Every Sunday at 22:00:** `0 22 * * 0` runs the job at minute `0` of hour `22` every Sunday (`0` represents Sunday in standard 5-field cron).
 
 ## Verification Proof 
 
