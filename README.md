@@ -48,32 +48,26 @@ Open **two terminals** from the project root:
 | `make-report` | Event: `report/requested` | Configured with `retries: 2`; sleeps `8s` (`do-the-slow-work`), then builds and stores the report (`build-report`). Throws an error when `topic === "fail"` to demonstrate retries and backoff, and marks the report `failed` via `onFailure` once retries are exhausted. |
 | `heartbeat` | Cron: `* * * * *` | Scheduled cron function that runs every minute and logs a summary of `pending`, `done`, and `failed` reports |
 
-## Example Usage
+## Example Usage (PowerShell)
 
 **Create a report (returns `202` immediately):**
-```bash
-curl -i -X POST http://localhost:3000/reports \
-  -H "Content-Type: application/json" \
-  -d '{"topic":"cats"}'
+```powershell
+curl.exe -i -X POST http://localhost:3000/reports -H "Content-Type: application/json" -d '{\"topic\":\"cats\"}'
 ```
 
 **Poll report status:**
-```bash
-curl -i http://localhost:3000/reports/<id>
+```powershell
+curl.exe -i http://localhost:3000/reports/<id>
 ```
 
 **Trigger retry behavior (`3` attempts -> `Failed`):**
-```bash
-curl -i -X POST http://localhost:3000/reports \
-  -H "Content-Type: application/json" \
-  -d '{"topic":"fail"}'
+```powershell
+curl.exe -i -X POST http://localhost:3000/reports -H "Content-Type: application/json" -d '{\"topic\":\"fail\"}'
 ```
 
 **Test bad input validation (`400`, no job created):**
-```bash
-curl -i -X POST http://localhost:3000/reports \
-  -H "Content-Type: application/json" \
-  -d '{}'
+```powershell
+curl.exe -i -X POST http://localhost:3000/reports -H "Content-Type: application/json" -d '{}'
 ```
 
 ## Retries vs. Input Validation
@@ -85,10 +79,77 @@ Invalid client input (such as a missing or empty `topic`) is deterministic and w
 - **Every day at 08:00:** `0 8 * * *` runs the job at minute `0` of hour `8` every day (note that servers usually evaluate cron schedules in UTC unless a timezone is specified).
 - **Every Sunday at 22:00:** `0 22 * * 0` runs the job at minute `0` of hour `22` every Sunday (`0` represents Sunday in standard 5-field cron).
 
-## Verification Proof 
+## Verification Proof
 
-<!-- TODO (Stage 5): Paste the 202 POST response + the two GET /reports/:id poll responses (pending, then done). -->
+### 1. Submit Report (`POST /reports` -> `202 Accepted`)
 
-## Dashboard Screenshot 
+**Command:**
 
-<!-- TODO (Stage 5): Add a screenshot of the Inngest dashboard showing your runs. -->
+```powershell
+curl.exe -i -X POST http://localhost:3000/reports -H "Content-Type: application/json" -d '{\"topic\":\"cats\"}'
+```
+
+**Response:**
+
+```http
+HTTP/1.1 202 Accepted
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 64
+ETag: W/"40-hR3H5j2DYZNWN54goJIyy2uMr1k"
+Date: Wed, 09 Dec 2026 10:24:51 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"id":"d2030357-6c6d-4759-8fbe-696a9c32c072","status":"pending"}
+```
+
+### 2. First Poll (`GET /reports/:id` -> `pending`)
+
+**Command:**
+
+```powershell
+curl.exe -i http://localhost:3000/reports/d2030357-6c6d-4759-8fbe-696a9c32c072
+```
+
+**Response:**
+
+```http
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 79
+ETag: W/"4f-Klb/EsBKnQGjxViOaMu61nZDgQo"
+Date: Wed, 09 Dec 2026 10:24:59 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"id":"d2030357-6c6d-4759-8fbe-696a9c32c072","topic":"cats","status":"pending"}
+```
+
+### 3. Second Poll (`GET /reports/:id` after job completion -> `done`)
+
+**Command:**
+
+```powershell
+curl.exe -i http://localhost:3000/reports/d2030357-6c6d-4759-8fbe-696a9c32c072
+```
+
+**Response:**
+
+```http
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 118
+ETag: W/"76-1XXBX8OMf2JRZ51posj50IM4sTE"
+Date: Wed, 09 Dec 2026 10:25:32 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"id":"d2030357-6c6d-4759-8fbe-696a9c32c072","topic":"cats","status":"done","result":"Here is your report about cats"}
+```
+
+## Dashboard Screenshot
+
+![Inngest Dashboard](./screenshots/inngest-dashboard.png)
